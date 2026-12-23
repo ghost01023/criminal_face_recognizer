@@ -1,4 +1,4 @@
-# Criminal ID
+# Criminal Face ID and Entropy Classifier and Retreiver v/ Neural Embeddings
 
 ## Preview
 
@@ -23,6 +23,7 @@ The Rust crates depend on the following system packages/libraries at build and r
 ## Local Setup (From Source)
 
 1. **Clone the repository**
+
    ```bash
    git clone <your-repo-url>
    cd criminal_face_recog
@@ -30,11 +31,14 @@ The Rust crates depend on the following system packages/libraries at build and r
 
 2. **Initialize the database**
    Start your local MariaDB/MySQL server, create the `criminal_recognizer` database and `crim_user`, and import the schema + seeded detectives:
+
    ```bash
    mysql -u root -e "CREATE DATABASE IF NOT EXISTS criminal_recognizer; CREATE USER IF NOT EXISTS 'crim_user'@'localhost' IDENTIFIED BY ''; GRANT ALL PRIVILEGES ON criminal_recognizer.* TO 'crim_user'@'localhost'; FLUSH PRIVILEGES;"
    mysql -u crim_user criminal_recognizer < mysql.sql
    ```
-   *(Optional)* Set `DATABASE_URL` if using a different host, port, or credentials:
+
+   _(Optional)_ Set `DATABASE_URL` if using a different host, port, or credentials:
+
    ```bash
    export DATABASE_URL="mysql://crim_user:@localhost:3306/criminal_recognizer"
    ```
