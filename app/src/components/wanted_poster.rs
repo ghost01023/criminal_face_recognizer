@@ -42,11 +42,11 @@ impl<'a> WantedPoster<'a> {
             column![
                 text("DETECTIVE BUREAU")
                     .font(fonts::MONO_BOLD)
-                    .size(9)
+                    .size(18)
                     .color(muted),
                 text("BIOMETRIC UNIT")
                     .font(fonts::MONO)
-                    .size(9)
+                    .size(18)
                     .color(muted),
             ]
             .width(Length::FillPortion(25))
@@ -54,11 +54,11 @@ impl<'a> WantedPoster<'a> {
             column![
                 text("POLICE DEPARTMENT")
                     .font(fonts::SANS_BOLD)
-                    .size(14)
+                    .size(28)
                     .color(ink),
                 text("IDENTIFICATION DIVISION")
                     .font(fonts::SANS_SEMIBOLD)
-                    .size(10)
+                    .size(20)
                     .color(muted),
             ]
             .width(Length::FillPortion(50))
@@ -66,18 +66,18 @@ impl<'a> WantedPoster<'a> {
             column![
                 text("ACTIVE RECORD")
                     .font(fonts::MONO_BOLD)
-                    .size(9)
+                    .size(18)
                     .color(crimson),
                 text(format!("ID #{:04}", self.data.criminal_id))
                     .font(fonts::MONO_BOLD)
-                    .size(9)
+                    .size(18)
                     .color(ink),
             ]
             .width(Length::FillPortion(25))
             .align_x(Alignment::End),
         ]
         .align_y(Alignment::Center)
-        .padding([6, 10]);
+        .padding([8, 12]);
 
         let charge_text = self
             .data
@@ -99,7 +99,7 @@ impl<'a> WantedPoster<'a> {
             container(
                 text(charge_text)
                     .font(fonts::SANS_BOLD)
-                    .size(14)
+                    .size(28)
                     .color(ink),
             )
             .width(Length::Fill)
@@ -223,7 +223,7 @@ impl<'a> WantedPoster<'a> {
                 let counter = container(
                     text(format!("{} / {}", active + 1, count))
                         .font(fonts::MONO_BOLD)
-                        .size(10)
+                        .size(20)
                         .color(ink),
                 )
                 .width(Length::Fill)
@@ -249,7 +249,7 @@ impl<'a> WantedPoster<'a> {
             container(
                 text("NO PORTRAIT ON FILE")
                     .font(fonts::MONO_BOLD)
-                    .size(type_scale::CAPTION)
+                    .size(type_scale::CAPTION * 2)
                     .color(muted),
             )
             .width(Length::Fill)
@@ -276,12 +276,12 @@ impl<'a> WantedPoster<'a> {
             row![
                 text(self.data.name.to_uppercase())
                     .font(fonts::SERIF_BOLD)
-                    .size(20)
+                    .size(40)
                     .color(Color::WHITE),
                 space().width(Length::Fill),
                 text(format!("{} FELONIES", self.data.no_of_crimes))
                     .font(fonts::MONO_BOLD)
-                    .size(11)
+                    .size(22)
                     .color(Color::from_rgb(1.0, 0.85, 0.85)),
             ]
             .align_y(Alignment::Center),
@@ -296,7 +296,7 @@ impl<'a> WantedPoster<'a> {
         let desc_header = container(
             text("DESCRIPTION")
                 .font(fonts::SANS_BOLD)
-                .size(11)
+                .size(22)
                 .color(ink),
         )
         .width(Length::Fill)
@@ -394,7 +394,7 @@ impl<'a> WantedPoster<'a> {
         let narrative = container(
             text(narrative_text)
                 .font(fonts::SANS_MEDIUM)
-                .size(11)
+                .size(22)
                 .color(ink),
         )
         .width(Length::Fill)
@@ -419,10 +419,10 @@ impl<'a> WantedPoster<'a> {
                 container(
                     text("PD")
                         .font(fonts::SERIF_BOLD)
-                        .size(13)
+                        .size(26)
                         .color(paper),
                 )
-                .padding([6, 9])
+                .padding([8, 12])
                 .style(move |_| container::Style {
                     background: Some(Background::Color(crimson)),
                     border: Border {
@@ -435,7 +435,7 @@ impl<'a> WantedPoster<'a> {
                 column![
                     text(format!("ASSIGNED: {}", officer.to_uppercase()))
                         .font(fonts::MONO_BOLD)
-                        .size(9)
+                        .size(18)
                         .color(ink),
                     text(format!(
                         "{}  •  LAST SEEN: {}",
@@ -446,12 +446,12 @@ impl<'a> WantedPoster<'a> {
                             .unwrap_or_else(|| self.data.date_of_arrest.format("%Y-%m-%d").to_string())
                     ))
                     .font(fonts::MONO)
-                    .size(9)
+                    .size(18)
                     .color(muted),
                 ]
-                .spacing(2),
+                .spacing(4),
             ]
-            .spacing(10)
+            .spacing(12)
             .align_y(Alignment::Center),
         )
         .width(Length::Fill)
@@ -558,9 +558,9 @@ fn desc_item<'a>(
     row![
         text(format!("{label}: "))
             .font(fonts::MONO_BOLD)
-            .size(10)
+            .size(20)
             .color(muted),
-        text(value).font(fonts::SANS_BOLD).size(11).color(ink),
+        text(value).font(fonts::SANS_BOLD).size(22).color(ink),
     ]
     .align_y(Alignment::Center)
     .into()

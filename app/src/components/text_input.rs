@@ -4,14 +4,15 @@ use iced::{Background, Border, Color, Element, Length};
 
 /// Uiverse-style floating label input (`alexruix` pattern).
 ///
-/// The label sits inside the rounded input when empty & unfocused, and smoothly
-/// floats up to straddle the top border (with a notched surface background and
-/// accent tint) when focused or filled.
+/// - Filled/valid: green border & green label.
+/// - Error (incomplete mandatory submit): red border & red label.
+/// - Focused: accent border.
 pub struct GlassTextInput<'a, Message> {
     id: Option<iced::widget::Id>,
     label: &'a str,
     value: &'a str,
     float_progress: f32,
+    is_error: bool,
     on_input: Option<Box<dyn Fn(String) -> Message + 'a>>,
 }
 
@@ -26,6 +27,7 @@ where
             label,
             value,
             float_progress: initial_float,
+            is_error: false,
             on_input: None,
         }
     }
@@ -35,9 +37,13 @@ where
         self
     }
 
-    /// 0.0 = resting inside input, 1.0 = floated onto the top border.
     pub fn float_progress(mut self, progress: f32) -> Self {
         self.float_progress = progress.clamp(0.0, 1.0);
+        self
+    }
+
+    pub fn is_error(mut self, is_error: bool) -> Self {
+        self.is_error = is_error;
         self
     }
 
@@ -52,14 +58,18 @@ where
     pub fn view(self) -> Element<'a, Message> {
         let p = theme::palette();
         let has_value = !self.value.is_empty();
+        let is_error = self.is_error;
         let t = if has_value {
             self.float_progress.max(1.0)
         } else {
             self.float_progress
         };
 
-        // Always show active accent border when valid (non-empty) or focused (t > 0.4)
-        let active_border_color = if has_value || t > 0.4 {
+        let resting_border = if is_error {
+            p.danger
+        } else if has_value {
+            p.success
+        } else if t > 0.4 {
             p.accent
         } else {
             p.border_strong
@@ -71,16 +81,16 @@ where
             .font(fonts::SANS)
             .style(move |_theme, status| {
                 let pp = theme::palette();
-                let border_color = match status {
-                    text_input::Status::Focused { .. } => pp.accent,
-                    text_input::Status::Hovered { .. } => {
-                        if has_value {
-                            pp.accent_bright
-                        } else {
-                            pp.text_secondary
-                        }
+                let border_color = if is_error {
+                    pp.danger
+                } else if has_value {
+                    pp.success
+                } else {
+                    match status {
+                        text_input::Status::Focused { .. } => pp.accent,
+                        text_input::Status::Hovered { .. } => pp.text_secondary,
+                        _ => resting_border,
                     }
-                    _ => active_border_color,
                 };
                 text_input::Style {
                     background: Background::Color(pp.bg_surface),
@@ -103,10 +113,20 @@ where
             input = input.on_input(on_input);
         }
 
-        // Floating label geometry smoothly interpolated between resting & floated states
-        let label_top = (1.0 - t) * 23.0; // 23px inside input -> 0px straddling top border
-        let label_size = (15.0 - t * 4.0).round() as u32; // 15px -> 11px
-        let label_color = theme::mix(p.text_muted, p.accent_bright, t);
+        let label_top = (1.0 - t) * 23.0;
+        let label_size = (15.0 - t * 4.0).round() as u32;
+        let active_label_color = if is_error {
+            p.danger
+        } else if has_value {
+            p.success
+        } else {
+            p.accent_bright
+        };
+        let label_color = theme::mix(
+            if is_error { p.danger } else { p.text_muted },
+            active_label_color,
+            t,
+        );
         let notch_alpha = ((t - 0.35) / 0.65).clamp(0.0, 1.0);
 
         let label_chip = container(
@@ -136,7 +156,6 @@ where
             row![space().width(Length::Fixed(13.0)), label_chip],
         ];
 
-        // Reserve 8px above the input so the floated label sits cleanly on the top border
         let input_layer = column![space().height(Length::Fixed(8.0)), input];
 
         Stack::new().push(input_layer).push(label_layer).into()

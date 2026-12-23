@@ -43,7 +43,8 @@ pub struct GlassmorphismApp {
 
 impl GlassmorphismApp {
     pub fn new() -> (Self, Task<Message>) {
-        let db_url = "mysql://crim_user:@localhost:3306/criminal_recognizer".to_string();
+        let db_url = std::env::var("DATABASE_URL")
+            .unwrap_or_else(|_| "mysql://crim_user:@localhost:3306/criminal_recognizer".to_string());
         theme::set_dark(true);
         let mut page_transition = PageTransition::new();
         page_transition.trigger(true);

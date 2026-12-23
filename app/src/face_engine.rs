@@ -68,17 +68,21 @@ impl FaceEngine {
         };
         prune_all(&mut embeddings);
 
-        if !ep::CUDA::is_available()? {
-            return Err(FaceEngineError::Model(
-                "ONNX Runtime was built without the CUDA execution provider".to_string(),
-            ));
-        }
-
-        let environment = ort::init()
-            .with_name("criminal-face-recog")
-            .with_telemetry(false)
-            .with_execution_providers([ep::CUDA::default().build().error_on_failure()])
-            .build()?;
+        let use_cuda = ep::CUDA::is_available().unwrap_or(false);
+        let environment = if use_cuda {
+            eprintln!("FaceEngine: initializing with CUDA execution provider");
+            ort::init()
+                .with_name("criminal-face-recog")
+                .with_telemetry(false)
+                .with_execution_providers([ep::CUDA::default().build().error_on_failure()])
+                .build()?
+        } else {
+            eprintln!("FaceEngine: CUDA unavailable, falling back to CPU execution provider");
+            ort::init()
+                .with_name("criminal-face-recog")
+                .with_telemetry(false)
+                .build()?
+        };
         let detector = Session::builder(&environment)?
             .commit_from_file(model_dir.join("det_10g.onnx"))?;
         let recognizer = Session::builder(&environment)?

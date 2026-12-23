@@ -9,7 +9,7 @@ use crate::theme::{self, fonts, spacing, type_scale};
 use crate::{DropdownField, Message, RegistryField};
 use iced::widget::{column, container, row, scrollable, space, text, Id};
 use iced::{Alignment, Background, Border, Element, Length, Task};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 pub const ALL_FIELDS: [RegistryField; 11] = [
@@ -117,7 +117,8 @@ pub struct RegistryPage {
     pub field_ids: HashMap<RegistryField, Id>,
 
     pub validation_error: Option<String>,
-    pub name_error: bool,
+    pub invalid_fields: HashSet<RegistryField>,
+    pub invalid_dropdowns: HashSet<DropdownField>,
     pub selected_images: Vec<String>,
     pub current_img_idx: usize,
     pub is_saving: bool,
@@ -161,7 +162,8 @@ impl Default for RegistryPage {
             label_springs,
             field_ids,
             validation_error: None,
-            name_error: false,
+            invalid_fields: HashSet::new(),
+            invalid_dropdowns: HashSet::new(),
             selected_images: Vec::new(),
             current_img_idx: 0,
             is_saving: false,
@@ -222,74 +224,78 @@ impl RegistryPage {
             .unwrap_or(0.0)
     }
 
-    fn validate_and_build(&self) -> Result<NewCriminalData, String> {
+    fn validate_and_build(&mut self) -> Result<NewCriminalData, String> {
+        self.invalid_fields.clear();
+        self.invalid_dropdowns.clear();
+
         let name = self.name.trim();
         if name.is_empty() {
-            return Err("Full Name * is required.".to_string());
+            self.invalid_fields.insert(RegistryField::Name);
         }
         let charge = self.charge.trim();
         if charge.is_empty() {
-            return Err("Primary Charge * is required.".to_string());
+            self.invalid_fields.insert(RegistryField::Charge);
         }
-        if self.no_of_crimes.trim().is_empty() {
-            return Err("Felonies * is required (enter a whole number).".to_string());
-        }
-        let no_of_crimes = self
-            .no_of_crimes
-            .trim()
-            .parse::<u32>()
-            .map_err(|_| "Felonies * must be a whole number (0–9999).".to_string())?;
-        if no_of_crimes > 9999 {
-            return Err("Felonies * must be between 0 and 9999.".to_string());
-        }
+        let crimes_res = if self.no_of_crimes.trim().is_empty() {
+            self.invalid_fields.insert(RegistryField::CrimesCount);
+            Err("Felonies * is required (enter a whole number).".to_string())
+        } else {
+            match self.no_of_crimes.trim().parse::<u32>() {
+                Ok(v) if v <= 9999 => Ok(v),
+                _ => {
+                    self.invalid_fields.insert(RegistryField::CrimesCount);
+                    Err("Felonies * must be between 0 and 9999.".to_string())
+                }
+            }
+        };
         if self.sex.trim().is_empty() {
-            return Err("Sex * is required.".to_string());
+            self.invalid_dropdowns.insert(DropdownField::Sex);
         }
         if self.officer_assigned.trim().is_empty() {
-            return Err("Assigned Detective * is required.".to_string());
+            self.invalid_dropdowns.insert(DropdownField::Detective);
         }
 
         let age = if self.age.trim().is_empty() {
             None
         } else {
-            let val = self
-                .age
-                .trim()
-                .parse::<u8>()
-                .map_err(|_| "Age must be a number between 0 and 130.".to_string())?;
-            if val > 130 {
-                return Err("Age must be between 0 and 130.".to_string());
+            match self.age.trim().parse::<u8>() {
+                Ok(v) if v <= 130 => Some(v),
+                _ => {
+                    self.invalid_fields.insert(RegistryField::Age);
+                    return Err("Age must be between 0 and 130.".to_string());
+                }
             }
-            Some(val)
         };
 
         let height_cm = if self.height_cm.trim().is_empty() {
             None
         } else {
-            let val = self
-                .height_cm
-                .trim()
-                .parse::<u16>()
-                .map_err(|_| "Height must be a number in cm (50–275).".to_string())?;
-            if !(50..=275).contains(&val) {
-                return Err("Height must be between 50 cm and 275 cm.".to_string());
+            match self.height_cm.trim().parse::<u16>() {
+                Ok(v) if (50..=275).contains(&v) => Some(v),
+                _ => {
+                    self.invalid_fields.insert(RegistryField::HeightCm);
+                    return Err("Height must be between 50 cm and 275 cm.".to_string());
+                }
             }
-            Some(val)
         };
 
         let weight_kg = if self.weight_kg.trim().is_empty() {
             None
         } else {
-            let val = self
-                .weight_kg
-                .trim()
-                .parse::<u16>()
-                .map_err(|_| "Weight must be a number in kg (20–350).".to_string())?;
-            if !(20..=350).contains(&val) {
-                return Err("Weight must be between 20 kg and 350 kg.".to_string());
+            match self.weight_kg.trim().parse::<u16>() {
+                Ok(v) if (20..=350).contains(&v) => Some(v),
+                _ => {
+                    self.invalid_fields.insert(RegistryField::WeightKg);
+                    return Err("Weight must be between 20 kg and 350 kg.".to_string());
+                }
             }
-            Some(val)
         };
+
+        if !self.invalid_fields.is_empty() || !self.invalid_dropdowns.is_empty() {
+            return Err("Please complete all mandatory (*) fields.".to_string());
+        }
+
+        let no_of_crimes = crimes_res?;
 
         Ok(NewCriminalData {
             name: name.to_string(),
@@ -347,6 +353,7 @@ impl RegistryPage {
                     DropdownField::Complexion => self.complexion = value,
                     DropdownField::Detective => self.officer_assigned = value,
                 }
+                self.invalid_dropdowns.remove(&field);
                 self.open_dropdown = None;
                 self.dropdown_search.clear();
                 self.focused_field = None;
@@ -357,70 +364,79 @@ impl RegistryPage {
                 self.name = value;
                 self.focused_field = Some(RegistryField::Name);
                 self.open_dropdown = None;
-                self.name_error = false;
+                self.invalid_fields.remove(&RegistryField::Name);
                 self.validation_error = None;
             }
             Message::FathersNameChanged(value) => {
                 self.fathers_name = value;
                 self.focused_field = Some(RegistryField::FathersName);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::FathersName);
             }
             Message::CrimesCountChanged(value) => {
                 self.no_of_crimes = digits_only(value, 4);
                 self.focused_field = Some(RegistryField::CrimesCount);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::CrimesCount);
                 self.validation_error = None;
             }
             Message::LocationChanged(value) => {
                 self.arrested_location = value;
                 self.focused_field = Some(RegistryField::Location);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::Location);
             }
             Message::ChargeChanged(value) => {
                 self.charge = value;
                 self.focused_field = Some(RegistryField::Charge);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::Charge);
                 self.validation_error = None;
             }
             Message::AgeChanged(value) => {
                 self.age = digits_only(value, 3);
                 self.focused_field = Some(RegistryField::Age);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::Age);
                 self.validation_error = None;
             }
             Message::RaceChanged(value) => {
                 self.race = value;
                 self.focused_field = Some(RegistryField::Race);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::Race);
             }
             Message::HeightChanged(value) => {
                 self.height_cm = digits_only(value, 3);
                 self.focused_field = Some(RegistryField::HeightCm);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::HeightCm);
                 self.validation_error = None;
             }
             Message::WeightChanged(value) => {
                 self.weight_kg = digits_only(value, 3);
                 self.focused_field = Some(RegistryField::WeightKg);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::WeightKg);
                 self.validation_error = None;
             }
             Message::DescriptionChanged(value) => {
                 self.description = value;
                 self.focused_field = Some(RegistryField::Description);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::Description);
             }
             Message::CaseNumberChanged(value) => {
                 self.case_number = value;
                 self.focused_field = Some(RegistryField::CaseNumber);
                 self.open_dropdown = None;
+                self.invalid_fields.remove(&RegistryField::CaseNumber);
             }
 
             Message::SubmitForm => {
                 let data = match self.validate_and_build() {
                     Ok(d) => d,
                     Err(err) => {
-                        self.name_error = self.name.trim().is_empty();
                         self.validation_error = Some(err);
                         return Task::none();
                     }
@@ -602,34 +618,34 @@ impl RegistryPage {
         let status_banner: Element<Message> = if let Some(err) = &self.save_error {
             container(
                 text(err.clone())
-                    .font(fonts::MONO)
-                    .size(type_scale::CAPTION)
+                    .font(fonts::MONO_BOLD)
+                    .size(22)
                     .color(p.danger),
             )
             .width(Length::Fill)
-            .padding([10, 14])
+            .padding([12, 16])
             .style(theme::banner_style(p.danger))
             .into()
         } else if let Some(err) = &self.validation_error {
             container(
                 text(err.clone())
                     .font(fonts::MONO_BOLD)
-                    .size(type_scale::CAPTION)
+                    .size(22)
                     .color(p.warning),
             )
             .width(Length::Fill)
-            .padding([10, 14])
+            .padding([12, 16])
             .style(theme::banner_style(p.warning))
             .into()
         } else if self.save_success {
             container(
                 text("Record saved and embeddings enrolled.")
                     .font(fonts::MONO_BOLD)
-                    .size(type_scale::CAPTION)
+                    .size(22)
                     .color(p.success),
             )
             .width(Length::Fill)
-            .padding([10, 14])
+            .padding([12, 16])
             .style(theme::banner_style(p.success))
             .into()
         } else if self.is_saving {
@@ -637,7 +653,7 @@ impl RegistryPage {
                 column![
                     text("Storing record and extracting 512-d vector...")
                         .font(fonts::MONO_BOLD)
-                        .size(type_scale::MICRO)
+                        .size(20)
                         .color(p.accent),
                     NearestNeighborVisualizer {
                         phase,
@@ -709,9 +725,10 @@ impl RegistryPage {
                         selected: &self.sex,
                         options: &self.sex_opts,
                         is_open: self.open_dropdown == Some(DropdownField::Sex),
+                        is_error: self.invalid_dropdowns.contains(&DropdownField::Sex),
                         search_query: &self.dropdown_search,
                     }
-                    .view(),
+                    .trigger_view(),
                     self.floating_input(
                         RegistryField::Age,
                         "Age (0–130)",
@@ -746,9 +763,10 @@ impl RegistryPage {
                         selected: &self.eyes,
                         options: &self.eye_opts,
                         is_open: self.open_dropdown == Some(DropdownField::Eyes),
+                        is_error: self.invalid_dropdowns.contains(&DropdownField::Eyes),
                         search_query: &self.dropdown_search,
                     }
-                    .view(),
+                    .trigger_view(),
                 ]
                 .spacing(spacing::MD)
                 .align_y(Alignment::Start),
@@ -759,18 +777,20 @@ impl RegistryPage {
                         selected: &self.hair,
                         options: &self.hair_opts,
                         is_open: self.open_dropdown == Some(DropdownField::Hair),
+                        is_error: self.invalid_dropdowns.contains(&DropdownField::Hair),
                         search_query: &self.dropdown_search,
                     }
-                    .view(),
+                    .trigger_view(),
                     SearchableSelect {
                         field: DropdownField::Complexion,
                         label: "Complexion",
                         selected: &self.complexion,
                         options: &self.complexion_opts,
                         is_open: self.open_dropdown == Some(DropdownField::Complexion),
+                        is_error: self.invalid_dropdowns.contains(&DropdownField::Complexion),
                         search_query: &self.dropdown_search,
                     }
-                    .view(),
+                    .trigger_view(),
                 ]
                 .spacing(spacing::MD)
                 .align_y(Alignment::Start),
@@ -795,9 +815,10 @@ impl RegistryPage {
                     selected: &self.officer_assigned,
                     options: detective_options,
                     is_open: self.open_dropdown == Some(DropdownField::Detective),
+                    is_error: self.invalid_dropdowns.contains(&DropdownField::Detective),
                     search_query: &self.dropdown_search,
                 }
-                .view(),
+                .trigger_view(),
                 self.floating_input(
                     RegistryField::Description,
                     "Poster Description / Case Notes",
@@ -810,7 +831,7 @@ impl RegistryPage {
         )
         .height(Length::Fill);
 
-        let right_card = container(
+        let right_card_base = container(
             column![
                 section_header(
                     "Criminal Registry",
@@ -833,9 +854,43 @@ impl RegistryPage {
             ]
             .padding(spacing::XL),
         )
-        .width(Length::FillPortion(58))
+        .width(Length::Fill)
         .height(Length::Fill)
         .style(theme::card_style);
+
+        let right_stack: Element<'a, Message> = if let Some(open_field) = self.open_dropdown {
+            let (label, selected, options): (&str, &str, &[String]) = match open_field {
+                DropdownField::Sex => ("Sex *", &self.sex, &self.sex_opts),
+                DropdownField::Eyes => ("Eyes", &self.eyes, &self.eye_opts),
+                DropdownField::Hair => ("Hair", &self.hair, &self.hair_opts),
+                DropdownField::Complexion => ("Complexion", &self.complexion, &self.complexion_opts),
+                DropdownField::Detective => (
+                    "Assigned Detective *",
+                    &self.officer_assigned,
+                    detective_options,
+                ),
+            };
+            let overlay = SearchableSelect {
+                field: open_field,
+                label,
+                selected,
+                options,
+                is_open: true,
+                is_error: self.invalid_dropdowns.contains(&open_field),
+                search_query: &self.dropdown_search,
+            }
+            .overlay_view();
+            iced::widget::Stack::new()
+                .push(right_card_base)
+                .push(overlay)
+                .into()
+        } else {
+            right_card_base.into()
+        };
+
+        let right_card = container(right_stack)
+            .width(Length::FillPortion(58))
+            .height(Length::Fill);
 
         row![left_col, right_card]
             .spacing(spacing::XL)
@@ -852,6 +907,7 @@ impl RegistryPage {
     ) -> Element<'a, Message> {
         let mut input = GlassTextInput::new(label, value)
             .float_progress(self.float_for(field))
+            .is_error(self.invalid_fields.contains(&field))
             .on_input(on_change);
         if let Some(id) = self.field_ids.get(&field) {
             input = input.id(id.clone());
