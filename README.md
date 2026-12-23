@@ -29,15 +29,10 @@ The Rust crates depend on the following system packages/libraries at build and r
    cd criminal_face_recog
    ```
 
-2. **Initialize the database**
-   Start your local MariaDB/MySQL server, create the `criminal_recognizer` database and `crim_user`, and import the schema + seeded detectives:
+2. **Start MariaDB / MySQL**
+   Ensure a local MariaDB/MySQL server is running. On first launch, the app automatically creates the `criminal_recognizer` database, tables, and 30 seeded detectives if they do not exist yet.
 
-   ```bash
-   mysql -u root -e "CREATE DATABASE IF NOT EXISTS criminal_recognizer; CREATE USER IF NOT EXISTS 'crim_user'@'localhost' IDENTIFIED BY ''; GRANT ALL PRIVILEGES ON criminal_recognizer.* TO 'crim_user'@'localhost'; FLUSH PRIVILEGES;"
-   mysql -u crim_user criminal_recognizer < mysql.sql
-   ```
-
-   _(Optional)_ Set `DATABASE_URL` if using a different host, port, or credentials:
+   _(Optional)_ Set `DATABASE_URL` if using a different host, port, or credentials (defaults to `mysql://crim_user:@localhost:3306/criminal_recognizer`):
 
    ```bash
    export DATABASE_URL="mysql://crim_user:@localhost:3306/criminal_recognizer"
