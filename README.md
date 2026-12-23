@@ -1,8 +1,8 @@
 # Criminal Face ID and Entropy Classifier and Retreiver v/ Neural Embeddings
 
-## Preview
+## Showcase
 
-<!-- Embed preview video here -->
+https://github.com/user-attachments/assets/e9215530-6d4d-4695-a3df-5e4e6edad165
 
 ## Overview
 
